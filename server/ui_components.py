@@ -1,137 +1,179 @@
 """
-Gradio UI components for the Traffic Management Environment.
+Gradio UI components for the Premium Traffic Management Environment.
 """
 
 import gradio as gr
 from typing import List
 
 
-def render_traffic_grid(grid: List[List[int]], ambulance_detected: bool) -> str:
+def render_traffic_map(grid: List[List[int]], ambulance_detected: bool, phase: int) -> str:
     """
-    Converts the 10x10 occupancy grid into a styled HTML table.
+    Converts the 10x10 occupancy grid into a high-fidelity SVG dashboard.
     0: Empty road
-    1: Vehicle (🚗)
-    2: Ambulance (🚑)
+    1: Vehicle (Blue Glass)
+    2: Ambulance (Pulsing Red)
     """
+    viewbox_size = 600
+    cell_size = viewbox_size // 10
+    
+    # SVG Style
     style = """
         <style>
-            .traffic-container {
+            .traffic-dashboard {
+                background: linear-gradient(135deg, #0f0f12 0%, #1a1a2e 100%);
+                padding: 24px;
+                border: 1px solid rgba(255, 255, 255, 0.1);
+                border-radius: 16px;
                 display: flex;
                 flex-direction: column;
                 align-items: center;
-                background-color: #1a1a1a;
-                padding: 20px;
-                border-radius: 12px;
-                box-shadow: 0 4px 20px rgba(0,0,0,0.5);
-                font-family: 'Inter', sans-serif;
+                box-shadow: 0 10px 40px rgba(0,0,0,0.6);
+                font-family: 'Outfit', sans-serif;
                 color: white;
             }
-            .grid-table {
-                border-collapse: separate;
-                border-spacing: 4px;
-                margin-top: 15px;
+            .svg-map {
+                border-radius: 12px;
+                overflow: hidden;
+                box-shadow: 0 0 30px rgba(74, 158, 255, 0.1);
+                background: #111116;
             }
-            .grid-cell {
-                width: 35px;
-                height: 35px;
-                display: flex;
-                align-items: center;
-                justify-content: center;
-                font-size: 20px;
-                border-radius: 4px;
-                transition: all 0.3s ease;
-            }
-            .road { background-color: #333333; }
-            .empty { background-color: #121212; border: 1px solid #222; }
-            .car { background-color: #4a9eff; animation: pulse 2s infinite; }
-            .ambulance { background-color: #ff4a4a; animation: pulse 0.5s infinite; }
+            .road-rect { fill: #2a2a35; }
+            .road-line { stroke: rgba(255, 255, 255, 0.3); stroke-dasharray: 10, 10; stroke-width: 2; }
+            .car-rect { fill: url(#carGradient); filter: drop-shadow(0 0 5px rgba(74, 158, 255, 0.5)); }
+            .ambulance-rect { fill: url(#ambGradient); animation: pulse_red 0.8s infinite; filter: drop-shadow(0 0 8px rgba(255, 74, 74, 0.8)); }
             
-            @keyframes pulse {
-                0% { opacity: 0.8; }
+            @keyframes pulse_red {
+                0% { fill: #ff4a4a; }
+                50% { fill: #9e1a1a; }
+                100% { fill: #ff4a4a; }
+            }
+            @keyframes pulse_green {
+                0% { opacity: 0.5; }
                 50% { opacity: 1; }
-                100% { opacity: 0.8; }
+                100% { opacity: 0.5; }
             }
         </style>
     """
     
-    html = f"{style}<div class='traffic-container'>"
-    if ambulance_detected:
-        html += "<h3 style='color: #ff4a4a; margin: 0;'>⚠️ EMERGENCY VEHICLE DETECTED ⚠️</h3>"
-    else:
-        html += "<h3 style='color: #4a9eff; margin: 0;'>Traffic Management System</h3>"
+    svg = f"""
+    <svg width="{viewbox_size}" height="{viewbox_size}" viewBox="0 0 {viewbox_size} {viewbox_size}" class="svg-map">
+        <defs>
+            <linearGradient id="carGradient" x1="0%" y1="0%" x2="100%" y2="100%">
+                <stop offset="0%" style="stop-color:#4a9eff;stop-opacity:1" />
+                <stop offset="100%" style="stop-color:#2a5eff;stop-opacity:1" />
+            </linearGradient>
+            <linearGradient id="ambGradient" x1="0%" y1="0%" x2="100%" y2="100%">
+                <stop offset="0%" style="stop-color:#ff4a4a;stop-opacity:1" />
+                <stop offset="100%" style="stop-color:#a52a2a;stop-opacity:1" />
+            </linearGradient>
+        </defs>
         
-    html += "<table class='grid-table'>"
+        <!-- Background/Grass -->
+        <rect width="100%" height="100%" fill="#0d0d12" />
+        
+        <!-- Vertical Roads (N-S) centered at Cols 4 & 5 -->
+        <rect x="{4*cell_size}" y="0" width="{2*cell_size}" height="{viewbox_size}" class="road-rect" />
+        <line x1="{5*cell_size}" y1="0" x2="{5*cell_size}" y2="{viewbox_size}" class="road-line" />
+        
+        <!-- Horizontal Roads (E-W) centered at Rows 4 & 5 -->
+        <rect x="0" y="{4*cell_size}" width="{viewbox_size}" height="{2*cell_size}" class="road-rect" />
+        <line x1="0" y1="{5*cell_size}" x2="{viewbox_size}" y2="{5*cell_size}" class="road-line" />
+
+        <!-- Lane Marking Arrows (Directional pointers for "Proper Lanes") -->
+        <text x="{4.2*cell_size}" y="{0.5*cell_size}" fill="rgba(255,255,255,0.2)" font-size="20">↓</text>
+        <text x="{5.2*cell_size}" y="{9.5*cell_size}" fill="rgba(255,255,255,0.2)" font-size="20">↑</text>
+        <text x="{0.5*cell_size}" y="{4.7*cell_size}" fill="rgba(255,255,255,0.2)" font-size="20">→</text>
+        <text x="{9.5*cell_size}" y="{5.7*cell_size}" fill="rgba(255,255,255,0.2)" font-size="20">←</text>
+
+        <!-- Phase Lights -->
+        <!-- North-South Lights (Active during Phase 0) -->
+        <circle cx="{4 * cell_size - 15}" cy="{4 * cell_size - 15}" r="10" fill="{'#4aff4a' if phase == 0 else '#ff4a4a'}" filter="drop-shadow(0 0 5px {'#4aff4a' if phase == 0 else '#ff4a4a'})" />
+        
+        <!-- East-West Lights (Active during Phase 1) -->
+        <circle cx="{6 * cell_size + 15}" cy="{4 * cell_size - 15}" r="10" fill="{'#4aff4a' if phase == 1 else '#ff4a4a'}" filter="drop-shadow(0 0 5px {'#4aff4a' if phase == 1 else '#ff4a4a'})" />
+    """
     
-    # Render 10x10 grid — highlighting lanes 0, 2, 4, 6 as roads
-    road_rows = {0, 2, 4, 6}
+    # Render Vehicles
     for r in range(10):
-        html += "<tr>"
         for c in range(10):
             val = grid[r][c]
-            css_class = "empty"
-            content = ""
-            
-            if val == 1:
-                css_class = "car"
-                content = "🚗"
-            elif val == 2:
-                css_class = "ambulance"
-                content = "🚑"
-            elif r in road_rows:
-                css_class = "road"
-            
-            html += f"<td class='grid-cell {css_class}'>{content}</td>"
-        html += "</tr>"
-        
-    html += "</table></div>"
+            if val > 0:
+                # Align vehicles centrally within the new lanes
+                x = c * cell_size + 15
+                y = r * cell_size + 15
+                w = cell_size - 30
+                h = cell_size - 30
+                cls = "ambulance-rect" if val == 2 else "car-rect"
+                svg += f'<rect x="{x}" y="{y}" width="{w}" height="{h}" rx="8" class="{cls}" />'
+                
+    svg += "</svg>"
+    
+    html = f"""
+    {style}
+    <div class="traffic-dashboard">
+        <div style="width: 100%; display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px;">
+            <h2 style="color: #4a9eff; margin: 0; font-size: 24px;">TRAFFIC CONTROL CENTER</h2>
+            <div style="background: rgba(74, 255, 74, 0.1); color: #4aff4a; padding: 4px 12px; border-radius: 20px; font-size: 14px; border: 1px solid rgba(74, 255, 74, 0.3);">
+                <span style="display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: #4aff4a; margin-right: 8px; animation: pulse_green 2s infinite;"></span> LIVE TELEMETRY
+            </div>
+        </div>
+        {svg}
+    </div>
+    """
     return html
 
 
 def create_custom_interface(env, action_cls, observation_cls):
     """
-    Creates a full Gradio Blocks interface for manual testing.
+    Creates a premium Gradio Blocks interface.
     """
-    with gr.Blocks(theme=gr.themes.Soft(primary_hue="blue", neutral_hue="slate")) as ui:
+    with gr.Blocks(theme=gr.themes.Default(primary_hue="blue", neutral_hue="slate"), css=".gradio-container { background-color: #0d0d12; color: white; }") as ui:
         with gr.Row():
             with gr.Column(scale=3):
-                grid_display = gr.HTML(label="Intersection Grid")
-                status_box = gr.Textbox(label="System Status", interactive=False)
+                # The visual map
+                map_display = gr.HTML()
                 
             with gr.Column(scale=1):
-                gr.Markdown("### Traffic Controls")
-                phase_btn_0 = gr.Button("North-South Green (Phase 0)", variant="primary")
-                phase_btn_1 = gr.Button("East-West Green (Phase 1)", variant="primary")
-                reset_btn = gr.Button("Reset Environment", variant="secondary")
+                gr.Markdown("### 🛠️ Manual Override")
+                phase_0_btn = gr.Button("North-South Green", variant="primary")
+                phase_1_btn = gr.Button("East-West Green", variant="primary")
+                reset_btn = gr.Button("Emergency Reset", variant="secondary")
                 
-                gr.Markdown("### Rewards")
-                reward_display = gr.Number(label="Current Reward", precision=3)
-                done_display = gr.Checkbox(label="Episode Done", interactive=False)
+                gr.Markdown("### 📊 System Status")
+                reward_metric = gr.Number(label="Traffic Efficiency Score", precision=3)
+                status_box = gr.Textbox(label="Audit Log", interactive=False)
+                
+        # Internal log
+        def update_ui(obs):
+            # Inferred phase logic
+            current_phase = 0
+            if "Phase: 1" in obs.status_report:
+                current_phase = 1
+            return render_traffic_map(obs.occupancy_grid, obs.ambulance_detected, current_phase), obs.reward, obs.status_report
 
-        # Logic
         def do_reset():
             obs = env.reset()
-            # Perform 3 initial steps to populate the intersection for the UI
+            # Initial steps
             try:
                 from traffic_env.models import TrafficAction
-            except ImportError:
+            except:
                 from models import TrafficAction
-            for _ in range(3):
+            for _ in range(5):
                 obs = env.step(TrafficAction(phase=0, metadata={}))
-            return render_traffic_grid(obs.occupancy_grid, obs.ambulance_detected), obs.status_report, obs.reward, obs.done
+            return update_ui(obs)
 
         def do_step(phase):
             try:
                 from traffic_env.models import TrafficAction
-            except ImportError:
+            except:
                 from models import TrafficAction
             obs = env.step(TrafficAction(phase=phase, metadata={}))
-            return render_traffic_grid(obs.occupancy_grid, obs.ambulance_detected), obs.status_report, obs.reward, obs.done
+            return update_ui(obs)
 
-        reset_btn.click(do_reset, outputs=[grid_display, status_box, reward_display, done_display])
-        phase_btn_0.click(lambda: do_step(0), outputs=[grid_display, status_box, reward_display, done_display])
-        phase_btn_1.click(lambda: do_step(1), outputs=[grid_display, status_box, reward_display, done_display])
+        reset_btn.click(do_reset, outputs=[map_display, reward_metric, status_box])
+        phase_0_btn.click(lambda: do_step(0), outputs=[map_display, reward_metric, status_box])
+        phase_1_btn.click(lambda: do_step(1), outputs=[map_display, reward_metric, status_box])
         
-        # Initial load
-        ui.load(do_reset, outputs=[grid_display, status_box, reward_display, done_display])
+        ui.load(do_reset, outputs=[map_display, reward_metric, status_box])
 
     return ui

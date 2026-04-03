@@ -127,8 +127,17 @@ class TrafficSim:
     def build_occupancy_grid(self, size: int = 10) -> List[List[int]]:
         grid = [[0] * size for _ in range(size)]
         for v in self.vehicles:
-            col = min(int(v.pos / self.ROAD_LENGTH * size), size - 1)
-            row = min(v.lane * 2, size - 1)
+            pos_idx = min(int(v.pos / self.ROAD_LENGTH * size), size - 1)
+            
+            if v.lane == 0:     # North -> South
+                row, col = pos_idx, 4
+            elif v.lane == 1:   # South -> North
+                row, col = (size - 1) - pos_idx, 5
+            elif v.lane == 2:   # East -> West
+                row, col = 4, (size - 1) - pos_idx
+            else:               # West -> East (Lane 3)
+                row, col = 5, pos_idx
+                
             val = 2 if v.is_emergency else 1
             grid[row][col] = max(grid[row][col], val)
         return grid
