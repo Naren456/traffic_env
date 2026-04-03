@@ -1,0 +1,16 @@
+Metadata-Version: 2.4
+Name: openenv-traffic_management
+Version: 0.1.0
+Summary: Traffic Management environment for OpenEnv
+Requires-Python: >=3.10
+Requires-Dist: numpy
+Requires-Dist: cityflow @ git+https://github.com/cityflow-project/CityFlow.git
+Requires-Dist: openenv-core[core]>=0.2.2
+Requires-Dist: fastapi
+Requires-Dist: uvicorn
+Requires-Dist: pydantic
+Requires-Dist: requests
+Requires-Dist: httpx
+Provides-Extra: dev
+Requires-Dist: pytest>=8.0.0; extra == "dev"
+Requires-Dist: pytest-cov>=4.0.0; extra == "dev"

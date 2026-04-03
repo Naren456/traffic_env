@@ -1,0 +1,12 @@
+numpy
+cityflow @ git+https://github.com/cityflow-project/CityFlow.git
+openenv-core[core]>=0.2.2
+fastapi
+uvicorn
+pydantic
+requests
+httpx
+
+[dev]
+pytest>=8.0.0
+pytest-cov>=4.0.0
