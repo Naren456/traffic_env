@@ -67,26 +67,37 @@ huggingface-cli login
 openenv push --repo-id <your-username>/traffic_management
 ```
 
-## 📊 Environment Details
+## 🧠 How to Train Your Model
 
-### Action
-**TrafficAction**
-- `phase` (int): 
-  - `0`: North-South Green / East-West Red
-  - `1`: East-West Green / North-South Red
+This environment is designed for **Reinforcement Learning from Human Feedback (RLHF)** and **Group Relative Policy Optimization (GRPO)**.
 
-### Observation
-**TrafficObservation**
-- `occupancy_grid` (List[List[int]]): 10x10 grid representing vehicle positions.
-- `lane_waiting_counts` (List[int]): Number of vehicles waiting in each of the 4 directions.
-- `ambulance_detected` (bool): `True` if an emergency vehicle is in the intersection.
-- `status_report` (str): Human-readable summary of the current step.
+### Training Workflow
+1.  **Environment Deployment**: Deploy this space to Hugging Face (which provides the Reward Signal $R$).
+2.  **Dataset Preparation**: Use the `TrafficObservation` grid as a text-based "Prompt" to the LLM.
+3.  **Policy Optimization (GRPO)**:
+    -   Generate multiple completions for the same traffic state.
+    -   Calculate rewards using the `/step` endpoint.
+    -   Update the model weights to favor actions that yield higher rewards (normalized against the group average).
 
-### Reward
-The reward $R$ is calculated at each step based on:
-- **Throughput**: Positive reward for vehicles successfully clearing the intersection.
-- **Wait Penalty**: Small negative reward for every vehicle waiting in a lane.
-- **Ambulance Priority**: Significant penalty if an ambulance is forced to wait.
+### Example Training Logic (Simplified)
+```python
+# Use the GRPOTrainer from TRL
+trainer = GRPOTrainer(
+    model=model,
+    reward_funcs=[traffic_reward_func],
+    args=training_args,
+    train_dataset=dataset,
+)
+```
 
-## 📄 License
-This project is licensed under the BSD 3-Clause License.
+### Reward Signal Optimization
+The environment provides a normalized reward (0 to 1). For optimal training:
+-   **Phase 0/1 Choice**: The model should learn to prioritize lanes with higher `lane_waiting_counts`.
+-   **Ambulance Priority**: Look for `ambulance_detected: True` and immediately switch to the corresponding phase.
+-   **Stay Penalty**: The model loses a small amount of reward for every step, encouraging fast clearing of the intersection.
+
+## ✅ Implementation Status
+- [x] Pure-Python Simulator
+- [x] Pydantic BaseModel for API stability
+- [x] Gradio Visual UI
+- [x] OpenEnv SDK Compliance

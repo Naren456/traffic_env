@@ -25,12 +25,29 @@ except (ImportError, ModuleNotFoundError, SystemError):
 
 
 # Create the app — openenv-core v0.2.2+ expects the environment class for multi-session support
+env_instance = TrafficManagementEnvironment()
 app = create_app(
     TrafficManagementEnvironment,
     TrafficAction,
     TrafficObservation,
     env_name="traffic_management",
 )
+
+# Custom Gradio UI Integration
+from .ui_components import create_custom_interface
+import gradio as gr
+
+# Create the custom visual UI
+ui = create_custom_interface(env_instance, TrafficAction, TrafficObservation)
+
+# Mount it to the FastAPI app at /ui
+app = gr.mount_gradio_app(app, ui, path="/ui")
+
+# Optional: Redirect /web to /ui for a better experience
+from fastapi.responses import RedirectResponse
+@app.get("/web")
+async def redirect_to_ui():
+    return RedirectResponse(url="/ui")
 
 # Task-specific endpoints (set env var, next /reset picks it up)
 @app.post("/reset/easy")

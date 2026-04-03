@@ -1,29 +1,31 @@
 """
 Data models for the Traffic Management Environment.
 
-Defines the action (phase selection) and observation (grid + lane status) schemas.
+Uses Pydantic BaseModel for robust serialization in FastAPI/Hugging Face.
+Inherits from OpenEnv base classes for compliance.
 """
 
-from dataclasses import dataclass, field
-from typing import List
+from pydantic import BaseModel, ConfigDict
+from typing import List, Dict, Any, Union
 from openenv_core import Action, Observation
 
 
-@dataclass(kw_only=True)
-class TrafficAction(Action):
+class TrafficAction(BaseModel, Action):
     """Action for the Traffic Management environment - phase index."""
+    model_config = ConfigDict(arbitrary_types_allowed=True)
     phase: int = 0
 
 
-@dataclass(kw_only=True)
-@dataclass(kw_only=True)
-class TrafficObservation(Observation):
+class TrafficObservation(BaseModel, Observation):
     """Observation from the Traffic Management environment."""
-    occupancy_grid: List[List[int]] = field(default_factory=lambda: [[0]*10 for _ in range(10)])
-    lane_waiting_counts: List[int] = field(default_factory=lambda: [0, 0, 0, 0])
+    model_config = ConfigDict(arbitrary_types_allowed=True)
+    
+    occupancy_grid: List[List[int]] = [[0]*10 for _ in range(10)]
+    lane_waiting_counts: List[int] = [0, 0, 0, 0]
     ambulance_detected: bool = False
     status_report: str = ""
-    # Explicitly redeclare inherited fields to ensure robust __init__ behavior
+    
+    # Mandatory OpenEnv Protocol Fields (explicitly redeclared for Pydantic v2)
     done: bool = False
     reward: float = 0.0
-    metadata: dict = field(default_factory=dict)
+    metadata: Dict[str, Any] = {}
