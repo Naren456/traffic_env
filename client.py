@@ -6,7 +6,7 @@ from openenv_core import HTTPEnvClient, StepResult, State
 from .models import TrafficAction, TrafficObservation
 
 
-class TrafficEnv(HTTPEnvClient[TrafficAction, TrafficObservation, State]):
+class TrafficEnv(HTTPEnvClient[TrafficAction, TrafficObservation]):
     """Client for the Traffic Management Environment."""
 
     def _step_payload(self, action: TrafficAction) -> Dict:
