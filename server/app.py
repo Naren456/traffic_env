@@ -43,8 +43,13 @@ ui = create_custom_interface(env_instance, TrafficAction, TrafficObservation)
 # Mount it to the FastAPI app at /ui
 app = gr.mount_gradio_app(app, ui, path="/ui")
 
-# Optional: Redirect /web to /ui for a better experience
+# Optional: Redirect / and /web to /ui for a better experience
 from fastapi.responses import RedirectResponse
+
+@app.get("/")
+async def redirect_root_to_ui():
+    return RedirectResponse(url="/ui")
+
 @app.get("/web")
 async def redirect_to_ui():
     return RedirectResponse(url="/ui")
