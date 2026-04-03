@@ -91,7 +91,7 @@ def create_custom_interface(env, action_cls, observation_cls):
     """
     Creates a full Gradio Blocks interface for manual testing.
     """
-    with gr.Blocks(theme=gr.themes.Soft(primary_hub_color="#4a9eff", neutral_hub_color="#1a1a1a")) as ui:
+    with gr.Blocks(theme=gr.themes.Soft(primary_hue="blue", neutral_hue="slate")) as ui:
         with gr.Row():
             with gr.Column(scale=3):
                 grid_display = gr.HTML(label="Intersection Grid")
@@ -110,11 +110,21 @@ def create_custom_interface(env, action_cls, observation_cls):
         # Logic
         def do_reset():
             obs = env.reset()
+            # Perform 3 initial steps to populate the intersection for the UI
+            try:
+                from traffic_env.models import TrafficAction
+            except ImportError:
+                from models import TrafficAction
+            for _ in range(3):
+                obs = env.step(TrafficAction(phase=0, metadata={}))
             return render_traffic_grid(obs.occupancy_grid, obs.ambulance_detected), obs.status_report, obs.reward, obs.done
 
         def do_step(phase):
-            from traffic_env.models import TrafficAction
-            obs = env.step(TrafficAction(phase=phase))
+            try:
+                from traffic_env.models import TrafficAction
+            except ImportError:
+                from models import TrafficAction
+            obs = env.step(TrafficAction(phase=phase, metadata={}))
             return render_traffic_grid(obs.occupancy_grid, obs.ambulance_detected), obs.status_report, obs.reward, obs.done
 
         reset_btn.click(do_reset, outputs=[grid_display, status_box, reward_display, done_display])

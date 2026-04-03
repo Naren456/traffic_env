@@ -14,6 +14,7 @@ class TrafficAction(BaseModel, Action):
     """Action for the Traffic Management environment - phase index."""
     model_config = ConfigDict(arbitrary_types_allowed=True)
     phase: int = 0
+    metadata: Dict[str, Any] = {}
 
 
 class TrafficObservation(BaseModel, Observation):
