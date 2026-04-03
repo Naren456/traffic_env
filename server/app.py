@@ -24,9 +24,9 @@ except (ImportError, ModuleNotFoundError, SystemError):
     from server.traffic_environment import TrafficManagementEnvironment
 
 
-# Create the app — create_app expects an *instance*, not a class
+# Create the app — openenv-core v0.2.2+ expects the environment class for multi-session support
 app = create_app(
-    TrafficManagementEnvironment(),
+    TrafficManagementEnvironment,
     TrafficAction,
     TrafficObservation,
     env_name="traffic_management",
