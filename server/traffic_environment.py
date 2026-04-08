@@ -235,16 +235,22 @@ class TrafficManagementEnvironment(Environment):
         return max(0.0, min(1.0, (raw + 2.0) / 10.0))
 
     def _obs(self, reward: float, done: bool) -> TrafficObservation:
+        max_wait = max(self.vehicle_wait_times.values()) if self.vehicle_wait_times else 0
+        starvation_msg = f"CRITICAL: Starvation on {max_wait}s!" if max_wait > 90 else "Lanes clear"
+        
+        status = (
+            f"Phase: {self.last_phase}, Step: {self._state.step_count}, "
+            f"Cars: {self.sim.get_vehicle_count()}, "
+            f"Cleared: {self.sim.get_finished_count()}, "
+            f"Max Wait: {max_wait}s"
+        )
+        
         return TrafficObservation(
             occupancy_grid=self.sim.build_occupancy_grid(),
             lane_waiting_counts=self.sim.get_lane_waiting(),
             ambulance_detected=self.sim.has_ambulance(),
-            status_report=(
-                f"Phase: {self.last_phase}, Step: {self._state.step_count}, "
-                f"Cars: {self.sim.get_vehicle_count()}, "
-                f"Cleared: {self.sim.get_finished_count()}"
-            ),
+            status_report=f"{status} | {starvation_msg}",
             reward=reward,
             done=done,
-            metadata={"step": self._state.step_count},
+            metadata={"step": self._state.step_count, "max_wait": max_wait},
         )

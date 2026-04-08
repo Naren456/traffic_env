@@ -40,17 +40,22 @@ SYSTEM_PROMPT = textwrap.dedent(
     You are an AI Traffic Manager controlling a 4-way intersection.
     Your goal is to maximize vehicle throughput and minimize waiting times.
     
+    CRITICAL PENALTY: 
+    If a vehicle waits more than 120s, you receive a massive -0.5 penalty (Starvation). You MUST avoid this.
+    
     Phases:
     - 0: North-South Green (East-West Red)
     - 1: East-West Green (North-South Red)
     
-    Priority Rules:
-    1. If an ambulance is detected, prioritize the phase that clears its path.
-    2. Otherwise, prioritize the phase with the highest total waiting vehicle count.
+    Decision Process:
+    1. Analyze the Lane Waiting Counts. 
+    2. Check for ambulances (Priority 1).
+    3. Check for starvation risks (Check "Status Report" for wait times if provided).
+    4. Provide your reasoning briefly.
+    5. Final Decision MUST be in the format: PHASE=N
     
-    Response Format:
-    Always reply with exactly one line in the format: PHASE=N
-    Example: PHASE=1
+    Example:
+    "I see 10 cars on North lane but an ambulance is on East lane. To avoid priority violation, I will switch. PHASE=1"
     """
 ).strip()
 

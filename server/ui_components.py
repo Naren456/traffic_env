@@ -141,6 +141,7 @@ def create_custom_interface(env, action_cls, observation_cls):
                 
                 gr.Markdown("### 📊 System Status")
                 reward_metric = gr.Number(label="Traffic Efficiency Score", precision=3)
+                starvation_box = gr.Textbox(label="⚠️ Starvation Alarm", interactive=False)
                 status_box = gr.Textbox(label="Audit Log", interactive=False)
                 
         # Internal log
@@ -149,7 +150,12 @@ def create_custom_interface(env, action_cls, observation_cls):
             current_phase = 0
             if "Phase: 1" in obs.status_report:
                 current_phase = 1
-            return render_traffic_map(obs.occupancy_grid, obs.ambulance_detected, current_phase), obs.reward, obs.status_report
+            
+            starvation_msg = "Lanes clear"
+            if "CRITICAL" in obs.status_report:
+                starvation_msg = obs.status_report.split("|")[-1].strip()
+            
+            return render_traffic_map(obs.occupancy_grid, obs.ambulance_detected, current_phase), obs.reward, starvation_msg, obs.status_report
 
         def do_reset():
             obs = env.reset()
@@ -170,10 +176,10 @@ def create_custom_interface(env, action_cls, observation_cls):
             obs = env.step(TrafficAction(phase=phase, metadata={}))
             return update_ui(obs)
 
-        reset_btn.click(do_reset, outputs=[map_display, reward_metric, status_box])
-        phase_0_btn.click(lambda: do_step(0), outputs=[map_display, reward_metric, status_box])
-        phase_1_btn.click(lambda: do_step(1), outputs=[map_display, reward_metric, status_box])
+        reset_btn.click(do_reset, outputs=[map_display, reward_metric, starvation_box, status_box])
+        phase_0_btn.click(lambda: do_step(0), outputs=[map_display, reward_metric, starvation_box, status_box])
+        phase_1_btn.click(lambda: do_step(1), outputs=[map_display, reward_metric, starvation_box, status_box])
         
-        ui.load(do_reset, outputs=[map_display, reward_metric, status_box])
+        ui.load(do_reset, outputs=[map_display, reward_metric, starvation_box, status_box])
 
     return ui
