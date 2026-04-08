@@ -32,19 +32,15 @@ The simplest way to interact with the environment is through the `TrafficEnv` cl
 from traffic_env import TrafficEnv, TrafficAction
 
 # Connect to the environment (local or deployed)
-env = TrafficEnv(base_url="http://localhost:8000")
+with TrafficEnv.from_env("Narendra78/traffic_management", token="<YOUR_HF_TOKEN>") as env:
+    # Reset the environment (Task: easy, medium, or hard)
+    obs = env.reset()
+    print(f"Initial Status: {obs.status_report}")
 
-# Reset the environment (Task: easy, medium, or hard)
-obs = env.reset()
-print(f"Initial Status: {obs.status_report}")
-
-# Step with North-South Green (Phase 0)
-result = env.step(TrafficAction(phase=0))
-print(f"Cleared Cars: {result.observation.status_report}")
-print(f"Reward: {result.reward}")
-
-# Step with East-West Green (Phase 1)
-result = env.step(TrafficAction(phase=1))
+    # Step with North-South Green (Phase 0)
+    result = await env.step(TrafficAction(phase=0))
+    print(f"Cleared Cars: {result.observation.status_report}")
+    print(f"Reward: {result.reward}")
 ```
 
 ## 🛠️ Building & Deploying

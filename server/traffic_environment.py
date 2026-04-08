@@ -158,7 +158,13 @@ TASK_CONFIGS = {
 # ---------------------------------------------------------------------------
 
 class TrafficManagementEnvironment(Environment):
-    """High-fidelity Traffic Management RL Environment."""
+    """
+    High-fidelity Traffic Management RL Environment.
+    
+    Example:
+        >>> with TrafficEnv.from_env("Narendra78/traffic_management", token="<YOUR_HF_TOKEN>") as env:
+        >>>     result = await env.step(TrafficAction(phase=0))
+    """
 
     SUPPORTS_CONCURRENT_SESSIONS: bool = True
 
