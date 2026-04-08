@@ -1,7 +1,7 @@
 """
 Inference Script for Traffic Management Environment
 ===================================================
-MANDATORY OpenEnv Format compliance.
+MANDATORY OpenEnv Format compliance. Evaluates Easy, Medium, and Hard tasks.
 """
 
 import asyncio
@@ -9,12 +9,12 @@ import sys
 import os
 import re
 import textwrap
+import httpx
 from typing import List, Optional
+from openai import OpenAI
 
 # Ensure local imports work correctly
 sys.path.append(os.path.dirname(os.path.abspath(__file__)))
-
-from openai import OpenAI
 
 # Dynamic imports
 try:
@@ -24,20 +24,16 @@ except ImportError:
     from .client import TrafficEnv
     from .models import TrafficAction, TrafficObservation
 
-IMAGE_NAME = os.getenv("IMAGE_NAME")
 API_KEY = os.getenv("HF_TOKEN") or os.getenv("API_KEY")
 API_BASE_URL = os.getenv("API_BASE_URL") or "https://router.huggingface.co/v1"
 MODEL_NAME = os.getenv("MODEL_NAME") or "Qwen/Qwen2.5-72B-Instruct"
-TASK_NAME = os.getenv("TRAFFIC_TASK", "city-traffic-control")
 BENCHMARK = os.getenv("TRAFFIC_BENCHMARK", "traffic-management")
 
 MAX_STEPS = 20
 TEMPERATURE = 0.2
 MAX_TOKENS = 50
 SUCCESS_SCORE_THRESHOLD = 0.3
-
-# Normalization constants (Estimated max reward)
-MAX_EPISODE_REWARD = 100.0 
+MAX_EPISODE_REWARD = 1.0  # Normalized in this env
 
 SYSTEM_PROMPT = textwrap.dedent(
     """
@@ -93,79 +89,94 @@ def parse_action(text: str) -> TrafficAction:
     phase = int(match.group(1)) if match else 0
     return TrafficAction(phase=phase)
 
-async def main() -> None:
-    client = OpenAI(base_url=API_BASE_URL, api_key=API_KEY)
+async def run_task(client: OpenAI, task_name: str) -> float:
+    """Run a single evaluation task (easy, medium, or hard)."""
     
-    # Initialize environment
-    if IMAGE_NAME:
-        env = await TrafficEnv.from_docker_image(IMAGE_NAME)
-    else:
-        # Local or evaluation environment server
-        port = os.getenv("PORT") or os.getenv("APP_PORT") or "8000"
-        env_base_url = os.getenv("ENVIRONMENT_URL") or f"http://localhost:{port}"
-        print(f"[DEBUG] Connecting to environment at {env_base_url}", flush=True)
-        env = TrafficEnv(base_url=env_base_url)
-        await env.__aenter__()
+    # Connection logic (using dynamic port detection)
+    port = os.getenv("PORT") or os.getenv("APP_PORT") or "8000"
+    base_url = os.getenv("ENVIRONMENT_URL") or f"http://localhost:{port}"
+    
+    # 1. Set the task difficulty via HTTP endpoint
+    try:
+        async with httpx.AsyncClient() as http_client:
+            await http_client.post(f"{base_url}/reset/{task_name}", timeout=5.0)
+    except Exception as e:
+        print(f"[DEBUG] Failed to set task via endpoint: {e}", flush=True)
+
+    log_start(task=task_name, env=BENCHMARK, model=MODEL_NAME)
 
     rewards: List[float] = []
     steps_taken = 0
-    score = 0.0
+    final_score = 0.0
     success = False
 
-    log_start(task=TASK_NAME, env=BENCHMARK, model=MODEL_NAME)
-
-    try:
-        result = await env.reset()
-        obs = result.observation
-
-        for step in range(1, MAX_STEPS + 1):
-            if result.done:
-                break
-
-            user_prompt = build_user_prompt(obs)
-            
-            try:
-                completion = client.chat.completions.create(
-                    model=MODEL_NAME,
-                    messages=[
-                        {"role": "system", "content": SYSTEM_PROMPT},
-                        {"role": "user", "content": user_prompt},
-                    ],
-                    temperature=TEMPERATURE,
-                    max_tokens=MAX_TOKENS,
-                    stream=False,
-                )
-                raw_text = (completion.choices[0].message.content or "").strip()
-            except Exception as exc:
-                print(f"[DEBUG] Model failed: {exc}", flush=True)
-                raw_text = "PHASE=0"
-
-            action = parse_action(raw_text)
-            
-            result = await env.step(action)
-            obs = result.observation
-            reward = result.reward or 0.0
-            done = result.done
-
-            rewards.append(reward)
-            steps_taken = step
-            
-            log_step(step=step, action=f"phase={action.phase}", reward=reward, done=done, error=None)
-
-            if done:
-                break
-
-        total_reward = sum(rewards)
-        score = total_reward / MAX_EPISODE_REWARD if MAX_EPISODE_REWARD > 0 else 0.0
-        score = min(max(score, 0.0), 1.0)
-        success = score >= SUCCESS_SCORE_THRESHOLD
-
-    finally:
+    async with TrafficEnv(base_url=base_url) as env:
         try:
-            await env.close()
-        except:
-            pass
-        log_end(success=success, steps=steps_taken, score=score, rewards=rewards)
+            result = await env.reset()
+            obs = result.observation
+
+            for step in range(1, MAX_STEPS + 1):
+                if result.done:
+                    break
+
+                user_prompt = build_user_prompt(obs)
+                
+                try:
+                    completion = client.chat.completions.create(
+                        model=MODEL_NAME,
+                        messages=[
+                            {"role": "system", "content": SYSTEM_PROMPT},
+                            {"role": "user", "content": user_prompt},
+                        ],
+                        temperature=TEMPERATURE,
+                        max_tokens=MAX_TOKENS,
+                        stream=False,
+                    )
+                    raw_text = (completion.choices[0].message.content or "").strip()
+                    # Clean up response
+                    raw_text = raw_text.split("\n")[0].strip().strip("`").strip()
+                except Exception as exc:
+                    print(f"[DEBUG] Model failed: {exc}", flush=True)
+                    raw_text = "PHASE=0"
+
+                action = parse_action(raw_text)
+                
+                result = await env.step(action)
+                obs = result.observation
+                reward = round(result.reward or 0.0, 2)
+                done = result.done
+
+                rewards.append(reward)
+                steps_taken = step
+                
+                log_step(step=step, action=f"phase={action.phase}", reward=reward, done=done, error=None)
+
+                if done:
+                    break
+
+            # Final Score Logic (Simple average of normalized rewards for this env)
+            final_score = sum(rewards) / len(rewards) if rewards else 0.0
+            success = final_score >= SUCCESS_SCORE_THRESHOLD
+
+        except Exception as e:
+            print(f"[DEBUG] Task execution error: {e}", flush=True)
+
+    log_end(success=success, steps=steps_taken, score=final_score, rewards=rewards)
+    return final_score
+
+async def main() -> None:
+    client = OpenAI(base_url=API_BASE_URL, api_key=API_KEY)
+    
+    tasks = ["easy", "medium", "hard"]
+    scores = {}
+
+    for task_name in tasks:
+        scores[task_name] = await run_task(client, task_name)
+        print(flush=True)
+
+    print("\n--- Final Evaluation Scores ---")
+    for task, score in scores.items():
+        print(f"  {task}: {score:.2%}")
 
 if __name__ == "__main__":
     asyncio.run(main())
