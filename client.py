@@ -1,12 +1,16 @@
 """Traffic Management Environment Client."""
 
 from typing import Dict
-from openenv_core import HTTPEnvClient, StepResult, State
+from openenv_core import EnvClient, State
+from openenv_core.client_types import StepResult
 
-from .models import TrafficAction, TrafficObservation
+try:
+    from .models import TrafficAction, TrafficObservation
+except (ImportError, ValueError):
+    from models import TrafficAction, TrafficObservation
 
 
-class TrafficEnv(HTTPEnvClient[TrafficAction, TrafficObservation]):
+class TrafficEnv(EnvClient[TrafficAction, TrafficObservation, State]):
     """Client for the Traffic Management Environment."""
 
     def _step_payload(self, action: TrafficAction) -> Dict:
