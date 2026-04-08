@@ -100,8 +100,11 @@ async def main() -> None:
     if IMAGE_NAME:
         env = await TrafficEnv.from_docker_image(IMAGE_NAME)
     else:
-        # Local server fallback
-        env = TrafficEnv(base_url="http://localhost:8000")
+        # Local or evaluation environment server
+        port = os.getenv("PORT") or os.getenv("APP_PORT") or "8000"
+        env_base_url = os.getenv("ENVIRONMENT_URL") or f"http://localhost:{port}"
+        print(f"[DEBUG] Connecting to environment at {env_base_url}", flush=True)
+        env = TrafficEnv(base_url=env_base_url)
         await env.__aenter__()
 
     rewards: List[float] = []
